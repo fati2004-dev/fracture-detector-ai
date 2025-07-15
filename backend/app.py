@@ -1,102 +1,109 @@
 from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
-import requests
+import os, cv2
+from ultralytics import YOLO
 from datetime import datetime
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
+import openai
 
 app = Flask(__name__)
 CORS(app)
 
+UPLOAD_FOLDER = "static/uploads"
+RESULT_FOLDER = "static/results"
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(RESULT_FOLDER, exist_ok=True)
 
-API_KEY = "8jesDLc6SNXmp0kPmzpG"
-MODEL_ID = "fracture-types-o6ich/1"
-ROBOFLOW_URL_IMG = f"https://detect.roboflow.com/{MODEL_ID}?api_key={API_KEY}&format=image"
-ROBOFLOW_URL_JSON = f"https://detect.roboflow.com/{MODEL_ID}?api_key={API_KEY}"
+model = YOLO("runs/detect/train/weights/best.pt")  # Update path accordingly
+openai.api_key = "YOUR_OPENAI_KEY"  # Replace with your OpenAI key
 
 @app.route("/")
 def home():
-    return "🦴 AI Fracture Detection Backend is Running!"
+    return "🦴 Fracture Detection + Analysis Backend Running!"
 
 @app.route("/predict", methods=["POST"])
 def predict_fracture():
-    image = request.files.get("image")
-    if not image:
+    image_file = request.files.get("image")
+    if not image_file:
         return jsonify({"error": "No image uploaded"}), 400
 
-    
-    image_bytes = image.read()
+    try:
+        filename = image_file.filename
+        image_path = os.path.join(UPLOAD_FOLDER, filename)
+        image_file.save(image_path)
 
-    
-    response_img = requests.post(
-        ROBOFLOW_URL_IMG,
-        files={"file": ("image.jpg", image_bytes, image.mimetype)},
-        data={"confidence": 40, "overlap": 30}
-    )
+        # Run inference
+        results = model.predict(image_path, conf=0.4, save=False)
+        boxes = results[0].boxes
+        result_img = results[0].plot()
+        result_img_path = os.path.join(RESULT_FOLDER, "prediction.jpg")
+        cv2.imwrite(result_img_path, result_img)
 
-    if response_img.status_code != 200:
-        return jsonify({"error": "Failed to get annotated image"}), 500
+        # Prepare summary text
+        summary = f"Detected {len(boxes)} region(s).\n"
+        for i, box in enumerate(boxes, 1):
+            cls = results[0].names[int(box.cls)]
+            conf = round(float(box.conf) * 100, 2)
+            summary += f"{i}. {cls} with {conf}% confidence.\n"
 
-    with open("prediction_result.jpg", "wb") as f:
-        f.write(response_img.content)
+        # Call OpenAI for analysis
+        prompt = f"""
+        Patient X-ray result:\n{summary}
+        Please generate a short diagnostic impression, potential clinical interpretation, and recommended follow-up steps.
+        """
+        response = openai.ChatCompletion.create(
+            model="gpt-4",
+            messages=[{"role": "user", "content": prompt}]
+        )
+        analysis = response["choices"][0]["message"]["content"]
 
-    
-    response_json = requests.post(
-        ROBOFLOW_URL_JSON,
-        files={"file": ("image.jpg", image_bytes, image.mimetype)},
-        data={"confidence": 40, "overlap": 30}
-    )
+        # Generate PDF report
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        pdf_path = os.path.join(RESULT_FOLDER, "fracture_report.pdf")
+        pdf = canvas.Canvas(pdf_path, pagesize=A4)
+        width, height = A4
+        y = height - 50
 
-    predictions = response_json.json().get("predictions", [])
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-    
-    report_path = "fracture_report.pdf"
-    pdf = canvas.Canvas(report_path, pagesize=A4)
-    width, height = A4
-    y = height - 50
-
-    pdf.setFont("Helvetica-Bold", 14)
-    pdf.drawString(40, y, "🦴 Bone Fracture Detection Report")
-    y -= 30
-    pdf.setFont("Helvetica", 12)
-    pdf.drawString(40, y, f"🕒 Date: {timestamp}")
-    y -= 20
-    pdf.drawString(40, y, f"📎 Image Filename: {image.filename}")
-    y -= 20
-    pdf.drawString(40, y, f"🔢 Total Detections: {len(predictions)}")
-    y -= 30
-    pdf.setFont("Helvetica-Bold", 12)
-    pdf.drawString(40, y, "📋 Detection Details:")
-    y -= 20
-    pdf.setFont("Helvetica", 11)
-
-    if predictions:
-        for i, pred in enumerate(predictions, 1):
-            label = pred.get("class", "Unknown").title()
-            confidence = round(pred.get("confidence", 0) * 100, 2)
-            pdf.drawString(40, y, f"{i}. Status: {label} | Confidence: {confidence}%")
-            y -= 18
+        pdf.setFont("Helvetica-Bold", 14)
+        pdf.drawString(40, y, "🦴 Fracture Detection Analysis Report")
+        y -= 30
+        pdf.setFont("Helvetica", 12)
+        pdf.drawString(40, y, f"📅 Date: {timestamp}")
+        y -= 20
+        pdf.drawString(40, y, f"📎 Filename: {filename}")
+        y -= 20
+        pdf.drawString(40, y, f"🔢 Detections: {len(boxes)}")
+        y -= 30
+        pdf.setFont("Helvetica-Bold", 12)
+        pdf.drawString(40, y, "📋 AI Interpretation:")
+        y -= 20
+        pdf.setFont("Helvetica", 11)
+        for line in analysis.split('\n'):
+            pdf.drawString(40, y, line.strip())
+            y -= 15
             if y < 50:
                 pdf.showPage()
                 y = height - 40
-    else:
-        pdf.drawString(40, y, "❌ No fractures detected with high confidence.")
+        pdf.save()
 
-    pdf.save()
+        # Return URLs relative to Flask root for React to fetch
+        return jsonify({
+            "report_url": "/report",
+            "image_url": "/result",
+            "summary": analysis
+        })
 
-    return jsonify({
-        "report_url": "/report",
-        "image_url": "/result"
-    })
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 @app.route("/report")
 def download_report():
-    return send_file("fracture_report.pdf", as_attachment=True)
+    return send_file(os.path.join(RESULT_FOLDER, "fracture_report.pdf"), as_attachment=True)
 
 @app.route("/result")
 def download_image():
-    return send_file("prediction_result.jpg", mimetype="image/jpeg")
+    return send_file(os.path.join(RESULT_FOLDER, "prediction.jpg"), mimetype="image/jpeg")
 
 if __name__ == "__main__":
     app.run(debug=True)

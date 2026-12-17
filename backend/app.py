@@ -194,13 +194,10 @@ def too_large(_):
 
 
 if __name__ == "__main__":
-    # With the debug reloader, only the child process should load the model.
-    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+    # Auto-reload is OFF by default: on Windows, loading torch/transformers makes
+    # the reloader see changes in the Python install and restart (then crash)
+    # mid-request. Set FLASK_RELOAD=1 to turn it on while editing code.
+    reload = os.getenv("FLASK_RELOAD") == "1"
+    if not reload or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
         second_opinion.preload_in_background()
-    # Watch only this project's code: torch/transformers touch files in the
-    # Python install, which would otherwise make the reloader restart mid-request.
-    import site
-    import sys
-
-    ignored = {sys.prefix, sys.base_prefix, site.getusersitepackages(), *site.getsitepackages()}
-    app.run(debug=True, port=5000, exclude_patterns=[os.path.join(p, "*") for p in ignored])
+    app.run(debug=reload, use_reloader=reload, port=5000, threaded=True)

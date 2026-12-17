@@ -10,6 +10,7 @@ GET  /api/health             engine status
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import uuid
@@ -21,6 +22,7 @@ from flask_cors import CORS
 
 import config
 import imaging
+import second_opinion
 from ai_report import generate_narrative
 from detector import DetectorError, get_detector, postprocess
 from report_pdf import build_pdf
@@ -72,7 +74,10 @@ def health():
     return jsonify({
         "ready": ready,
         "engine": engine,
-        "llm": bool(config.OPENAI_API_KEY),
+        "llm": "gemini" if config.GEMINI_API_KEY else "openai" if config.OPENAI_API_KEY else None,
+        "llm_model": config.GEMINI_MODEL if config.GEMINI_API_KEY else config.OPENAI_MODEL if config.OPENAI_API_KEY else None,
+        "second_opinion_model": config.HF_MODEL or None,
+        "second_opinion_status": second_opinion.status(),
         "confidence_threshold": config.CONF_THRESHOLD,
     })
 
@@ -116,7 +121,16 @@ def analyze():
     for d in detections:
         cv2.imwrite(str(sdir / f"finding_{d['id']}.jpg"), imaging.crop_finding(annotated, d["box"]))
 
-    report, source = generate_narrative(patient, detections)
+    second = None
+    try:
+        second = second_opinion.classify(original)
+    except Exception as exc:
+        print(f"[second_opinion] failed: {exc}")
+    if second:
+        second["agrees"] = (second["label"] == "Fractured") == bool(detections)
+
+    images = [cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 88])[1].tobytes() for im in (original, annotated)]
+    report, source, note = generate_narrative(patient, detections, second, (w, h), images)
     study = {
         "id": study_id,
         "created": now.isoformat(timespec="seconds"),
@@ -129,6 +143,9 @@ def analyze():
         "detections": detections,
         "report": report,
         "report_source": source,
+        "report_note": note,
+        "llm_model": config.GEMINI_MODEL if source == "gemini" else config.OPENAI_MODEL if source == "openai" else None,
+        "second_opinion": second,
     }
     build_pdf(study, sdir, sdir / "report.pdf")
     (sdir / "study.json").write_text(json.dumps(study, indent=2), encoding="utf-8")
@@ -177,4 +194,7 @@ def too_large(_):
 
 
 if __name__ == "__main__":
+    # With the debug reloader, only the child process should load the model.
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        second_opinion.preload_in_background()
     app.run(debug=True, port=5000)

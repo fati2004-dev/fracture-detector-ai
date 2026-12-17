@@ -51,7 +51,7 @@ class RoboflowDetector:
 
     def __init__(self, api_key: str, model_id: str):
         if not api_key:
-            raise DetectorError("ROBOFLOW_API_KEY is not set")
+            raise DetectorError("ROBOFLOW_API_KEY is not set - add it to backend/.env and save the file")
         self.api_key = api_key
         self.model_id = model_id
 
@@ -92,6 +92,7 @@ def get_detector():
     if _engine is not None:
         return _engine
 
+    config.reload_engine_settings()
     choice = config.DETECTOR
     if choice == "yolo" or (choice == "auto" and os.path.exists(config.YOLO_WEIGHTS)):
         _engine = YoloDetector(config.YOLO_WEIGHTS)

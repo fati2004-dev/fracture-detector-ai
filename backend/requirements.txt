@@ -5,5 +5,8 @@ numpy>=1.26
 requests>=2.31
 reportlab>=4.0
 python-dotenv>=1.0
-openai>=1.40        # optional: LLM-written narrative (falls back to a template)
+openai>=1.40        # optional fallback LLM (Gemini is called over plain HTTP)
+transformers>=4.45  # Hugging Face second-opinion classifier
+torch>=2.2
+pillow>=10.0
 # ultralytics>=8.2  # optional: only if you use local YOLO weights (DETECTOR=yolo)

@@ -18,12 +18,14 @@ export default function About() {
           <li><b>Pre-processing</b>: the radiograph is resized, denoised and contrast-equalised (CLAHE) with light sharpening so cortical lines stand out.</li>
           <li><b>Detection</b>: an object-detection model (YOLO, trained on fracture-type X-ray data) proposes regions.</li>
           <li><b>Filtering</b>: only fracture classes above the confidence threshold are kept; duplicate overlapping boxes are merged. Normal and healthy regions are never drawn.</li>
-          <li><b>Reporting</b>: findings, impression, recommendations and priority are drafted in radiology style and exported as a PDF.</li>
+          <li><b>Second opinion</b>: a Hugging Face Vision Transformer fracture classifier reads the whole image; agreement or disagreement with the detector is reported.</li>
+          <li><b>Reporting</b>: Google Gemini reads the original and annotated X-ray and writes a summary for the doctor, anatomical location of each site, areas requiring attention, recommendations, further imaging and red flags. Exported as a PDF.</li>
         </ol>
         <dl className="kv">
           <div><dt>Engine</dt><dd>{health?.engine ?? '–'}</dd></div>
           <div><dt>Confidence threshold</dt><dd>{health ? `${Math.round(health.confidence_threshold * 100)}%` : '–'}</dd></div>
-          <div><dt>Narrative</dt><dd>{health ? (health.llm ? 'LLM-assisted' : 'Structured template') : '–'}</dd></div>
+          <div><dt>Narrative</dt><dd>{health ? (health.llm ? `${health.llm === 'gemini' ? 'Google Gemini' : 'OpenAI'} · ${health.llm_model}` : 'Structured template') : '–'}</dd></div>
+          <div><dt>Second opinion</dt><dd>{health?.second_opinion_model ? `${health.second_opinion_model} (${health.second_opinion_status})` : 'Disabled'}</dd></div>
         </dl>
       </section>
 

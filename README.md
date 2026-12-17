@@ -9,13 +9,16 @@ A full-stack web app that detects bone fractures on X-ray images and produces a 
 - **Better images**: denoising + CLAHE contrast enhancement + sharpening; fracture sites drawn with a translucent fill, corner brackets and numbered labels; zoomed crop of each finding
 - **Comparison viewer**: before/after slider, side-by-side view, and the enhanced film
 - **Clinical report**: findings, impression, recommendations and priority (routine / priority / urgent), shown on screen and exported as a structured PDF with patient table, images, findings table and sign-off block
+- **Google Gemini doctor report**: Gemini looks at the original and annotated X-ray and writes a summary for the treating doctor (patient name, fracture confidence, next step), the anatomical location of each site, **areas requiring attention** (e.g. "upper part of the image: base of 5th metacarpal"), recommendations, suggested imaging and red flags
+- **Hugging Face second opinion**: a ViT fracture classifier ([Hemgg/bone-fracture-detection-using-xray](https://huggingface.co/Hemgg/bone-fracture-detection-using-xray)) reads the whole image locally; the report says whether it agrees with the detector
 - **Patient studies page**: search, filter, re-open, download or delete past studies
 
 ## Tech stack
 - React 19 + Vite + React Router (frontend)
 - Flask + OpenCV + ReportLab (backend)
 - YOLO model: local `ultralytics` weights **or** the Roboflow hosted model
-- Optional OpenAI LLM for the narrative (falls back to a deterministic template)
+- Google Gemini for the narrative (OpenAI or a deterministic template as fallbacks)
+- Hugging Face `transformers` for the second-opinion classifier
 
 ## Setup
 
@@ -33,7 +36,9 @@ python app.py             # http://localhost:5000
 | `YOLO_WEIGHTS` | path to trained weights (needs `pip install ultralytics`) |
 | `ROBOFLOW_API_KEY` / `ROBOFLOW_MODEL` | hosted model |
 | `CONF_THRESHOLD` | minimum confidence to report a fracture (default 0.40) |
-| `OPENAI_API_KEY` | optional, for LLM-drafted findings/impression |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | Gemini doctor report (needs billing credit in AI Studio) |
+| `HF_TOKEN` / `HF_MODEL` | Hugging Face second-opinion model |
+| `OPENAI_API_KEY` | optional fallback LLM |
 
 ### Frontend
 ```bash

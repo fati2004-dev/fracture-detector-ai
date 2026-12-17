@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { fileUrl, getStudy } from '../api'
 import CompareSlider from '../components/CompareSlider'
-import { AlertIcon, CheckIcon, DownloadIcon, FileIcon, PrintIcon, ScanIcon } from '../components/Icons'
+import { AlertIcon, CheckIcon, DownloadIcon, FileIcon, PrintIcon, ScanIcon, ShieldIcon, SparkIcon } from '../components/Icons'
 
 const VIEWS = [
   { key: 'slider', label: 'Comparison slider' },
@@ -28,6 +28,8 @@ export default function StudyResult() {
 
   const { patient, detections, report, files } = study
   const positive = study.fracture_detected
+  const so = study.second_opinion
+  const anat = Object.fromEntries((report.sites || []).map((s) => [s.id, s]))
 
   return (
     <div className="page">
@@ -56,6 +58,35 @@ export default function StudyResult() {
         <span className={`urgency ${report.urgency}`}>Priority: {report.urgency}</span>
       </div>
 
+      <section className="summary-grid">
+        <div className="card summary-card">
+          <span className="eyebrow"><SparkIcon width={16} height={16} /> Summary for the treating physician</span>
+          <p>{report.summary}</p>
+          {report.body_part_identified && <small>Region identified on image: <b>{report.body_part_identified}</b></small>}
+          {study.report_note && (
+            <div className="alert warn"><AlertIcon /> AI narrative unavailable, so the structured template was used. {study.report_note}</div>
+          )}
+        </div>
+        <div className={`card second-card ${so ? (so.agrees ? 'agree' : 'disagree') : ''}`}>
+          <span className="eyebrow"><ShieldIcon width={16} height={16} /> Second opinion</span>
+          {so ? (
+            <>
+              <div className="gauge">
+                <strong>{(so.fracture_probability * 100).toFixed(0)}%</strong>
+                <span>fracture probability</span>
+              </div>
+              <div className={`conf-bar ${so.fracture_probability >= 0.8 ? 'high' : so.fracture_probability >= 0.5 ? 'mid' : 'ok'}`}>
+                <span style={{ width: `${so.fracture_probability * 100}%` }} />
+              </div>
+              <p className="agree-line">{so.agrees ? '✓ Agrees with the detector' : '⚠ Disagrees with the detector: review carefully'}</p>
+              <small>{so.model}</small>
+            </>
+          ) : (
+            <p className="muted">Medical classifier not available for this study (model still downloading or disabled).</p>
+          )}
+        </div>
+      </section>
+
       <div className="result-grid">
         <section className="card viewer-card">
           <div className="tabs no-print" role="tablist">
@@ -81,8 +112,9 @@ export default function StudyResult() {
                 <li key={d.id}>
                   <img src={fileUrl(files.findings[d.id])} alt={`Finding ${d.id}`} />
                   <div>
-                    <strong>#{d.id} {d.label} fracture</strong>
-                    <small>{d.location}</small>
+                    <strong>#{d.id} {/^fractur/i.test(d.label) ? 'Fracture' : `${d.label} fracture`}</strong>
+                    <small>{anat[d.id]?.anatomical_location || d.location}</small>
+                    {anat[d.id]?.description && <small className="desc">{anat[d.id].description}</small>}
                     <div className="conf">
                       <div className={`conf-bar ${confClass(d.confidence)}`}><span style={{ width: `${d.confidence * 100}%` }} /></div>
                       <b>{(d.confidence * 100).toFixed(1)}%</b>
@@ -102,7 +134,7 @@ export default function StudyResult() {
           <FileIcon width={24} height={24} />
           <div>
             <h2>Radiology report</h2>
-            <small>{report_source_label(study.report_source)} · {study.engine}</small>
+            <small>{report_source_label(study)} · {study.engine}</small>
           </div>
         </div>
 
@@ -118,8 +150,38 @@ export default function StudyResult() {
         <p>{report.findings}</p>
         <h3>Impression</h3>
         <p className="pre">{report.impression}</p>
-        <h3>Recommendations</h3>
+
+        {report.attention_areas?.length > 0 && (
+          <>
+            <h3>Areas requiring attention</h3>
+            <div className="attention">
+              {report.attention_areas.map((a) => (
+                <div key={a.area} className="attention-item">
+                  <AlertIcon width={18} height={18} />
+                  <div><strong>{a.area}</strong><span>{a.reason}</span></div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        <h3>Recommendations for the physician</h3>
         <ul className="recs">{report.recommendations.map((r) => <li key={r}>{r}</li>)}</ul>
+
+        <div className="two-col">
+          {report.suggested_imaging?.length > 0 && (
+            <div>
+              <h3>Suggested further imaging</h3>
+              <ul className="recs">{report.suggested_imaging.map((r) => <li key={r}>{r}</li>)}</ul>
+            </div>
+          )}
+          {report.red_flags?.length > 0 && (
+            <div>
+              <h3 className="red">Red flags to check</h3>
+              <ul className="recs">{report.red_flags.map((r) => <li key={r}>{r}</li>)}</ul>
+            </div>
+          )}
+        </div>
 
         <p className="disclaimer">
           This AI-generated report is for clinical decision support only and is not a diagnosis. Subtle or non-displaced
@@ -130,6 +192,8 @@ export default function StudyResult() {
   )
 }
 
-function report_source_label(src) {
-  return src === 'llm' ? 'AI-drafted narrative' : 'Structured template narrative'
+function report_source_label(study) {
+  if (study.report_source === 'gemini') return `Drafted by Google Gemini (${study.llm_model})`
+  if (study.report_source === 'openai' || study.report_source === 'llm') return `Drafted by OpenAI${study.llm_model ? ` (${study.llm_model})` : ''}`
+  return 'Structured template narrative'
 }

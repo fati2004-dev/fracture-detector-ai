@@ -123,6 +123,26 @@ def build_pdf(study: dict, study_dir: Path, out_path: Path) -> None:
     ]))
     story += [vt, Spacer(1, 6)]
 
+    # ---- Summary for the treating physician -----------------------------
+    summary = [Paragraph("<b>Summary for the treating physician</b>", st["cell"]), Spacer(1, 3),
+               Paragraph(_esc(rep.get("summary")), st["body"])]
+    so = study.get("second_opinion")
+    if so:
+        agree = "agrees with" if so.get("agrees") else "DISAGREES with"
+        summary += [Spacer(1, 4), Paragraph(
+            f"<b>Second opinion</b> ({_esc(so['model'])}): {_esc(so['label'])}, fracture probability "
+            f"{so['fracture_probability'] * 100:.1f}% - {agree} the detector.", st["cell"])]
+    if rep.get("body_part_identified"):
+        summary += [Spacer(1, 2), Paragraph(f"<b>Region identified on image:</b> {_esc(rep['body_part_identified'])}", st["cell"])]
+    box = Table([[summary]], colWidths=[usable])
+    box.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), PRIMARY_LIGHT),
+        ("LINEBEFORE", (0, 0), (0, -1), 3, PRIMARY),
+        ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+        ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+    ]))
+    story += [box, Spacer(1, 4)]
+
     # ---- Images: original vs annotated -------------------------------
     img_w, img_h = usable / 2 - 4 * mm, 85 * mm
     imgs = Table(
@@ -139,7 +159,8 @@ def build_pdf(study: dict, study_dir: Path, out_path: Path) -> None:
     # ---- Detection table ----------------------------------------------
     story.append(Paragraph("Detected findings", st["h2"]))
     if positive:
-        head = ["#", "Classification", "Confidence", "Location (image-relative)", "Zoom"]
+        anat = {int(x.get("id", 0)): x for x in rep.get("sites", []) if isinstance(x, dict)}
+        head = ["#", "Classification", "Confidence", "Location", "Zoom"]
         rows = [[Paragraph(h, st["cellb"]) for h in head]]
         for d in dets:
             crop = study_dir / f"finding_{d['id']}.jpg"
@@ -147,7 +168,9 @@ def build_pdf(study: dict, study_dir: Path, out_path: Path) -> None:
                 Paragraph(str(d["id"]), st["cell"]),
                 Paragraph(_esc(d["label"]), st["cell"]),
                 Paragraph(f"{d['confidence'] * 100:.1f}%", st["cell"]),
-                Paragraph(_esc(d["location"]), st["cell"]),
+                Paragraph(_esc(anat[d["id"]]["anatomical_location"]) + "<br/><font size=7.5 color='#64748B'>"
+                          + _esc(anat[d["id"]].get("description", "")) + "</font>" if d["id"] in anat
+                          else _esc(d["location"]), st["cell"]),
                 _img(crop, 26 * mm, 26 * mm) if crop.exists() else "",
             ])
         dt = Table(rows, colWidths=[10 * mm, 38 * mm, 24 * mm, usable - 104 * mm, 32 * mm], repeatRows=1)
@@ -167,10 +190,26 @@ def build_pdf(study: dict, study_dir: Path, out_path: Path) -> None:
         KeepTogether([Paragraph("Findings", st["h2"]), Paragraph(_esc(rep["findings"]), st["body"])]),
         KeepTogether([Paragraph("Impression", st["h2"]),
                       Paragraph(_esc(rep["impression"]).replace("\n", "<br/>"), st["body"])]),
-        Paragraph("Recommendations", st["h2"]),
     ]
-    for r in rep["recommendations"]:
-        story.append(Paragraph(f"&bull; {_esc(r)}", st["body"]))
+    if rep.get("attention_areas"):
+        rows = [[Paragraph("Area", st["cellb"]), Paragraph("Why it needs attention", st["cellb"])]]
+        rows += [[Paragraph(_esc(a.get("area")), st["cell"]), Paragraph(_esc(a.get("reason")), st["cell"])]
+                 for a in rep["attention_areas"]]
+        at = Table(rows, colWidths=[usable * 0.35, usable * 0.65])
+        at.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#FEF3C7")),
+            ("GRID", (0, 0), (-1, -1), 0.5, BORDER), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ]))
+        story += [KeepTogether([Paragraph("Areas requiring attention", st["h2"]), at])]
+
+    def bullets(title, items):
+        if items:
+            story.append(Paragraph(title, st["h2"]))
+            story.extend(Paragraph(f"&bull; {_esc(r)}", st["body"]) for r in items)
+
+    bullets("Recommendations for the physician", rep["recommendations"])
+    bullets("Suggested further imaging", rep.get("suggested_imaging"))
+    bullets("Red flags to check clinically", rep.get("red_flags"))
 
     # ---- Method + sign-off ---------------------------------------------
     story += [
@@ -178,7 +217,7 @@ def build_pdf(study: dict, study_dir: Path, out_path: Path) -> None:
         Paragraph(
             f"Method: {_esc(study['engine'])}; confidence threshold {config.CONF_THRESHOLD * 100:.0f}%; "
             f"radiograph enhanced with CLAHE contrast equalisation. Narrative: "
-            f"{'LLM-assisted draft' if study['report_source'] == 'llm' else 'rule-based template'}.",
+            f"{('AI draft by ' + str(study.get('llm_model'))) if study['report_source'] in ('gemini', 'openai') else 'rule-based template'}.",
             st["small"]),
         Spacer(1, 18),
     ]

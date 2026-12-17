@@ -197,4 +197,10 @@ if __name__ == "__main__":
     # With the debug reloader, only the child process should load the model.
     if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
         second_opinion.preload_in_background()
-    app.run(debug=True, port=5000)
+    # Watch only this project's code: torch/transformers touch files in the
+    # Python install, which would otherwise make the reloader restart mid-request.
+    import site
+    import sys
+
+    ignored = {sys.prefix, sys.base_prefix, site.getusersitepackages(), *site.getsitepackages()}
+    app.run(debug=True, port=5000, exclude_patterns=[os.path.join(p, "*") for p in ignored])

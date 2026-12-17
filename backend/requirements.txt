@@ -1,0 +1,9 @@
+flask>=3.0
+flask-cors>=4.0
+opencv-python>=4.8
+numpy>=1.26
+requests>=2.31
+reportlab>=4.0
+python-dotenv>=1.0
+openai>=1.40        # optional: LLM-written narrative (falls back to a template)
+# ultralytics>=8.2  # optional: only if you use local YOLO weights (DETECTOR=yolo)

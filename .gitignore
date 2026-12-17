@@ -11,3 +11,6 @@ dist/
 # OS-specific
 .DS_Store
 Thumbs.db
+# Backend generated data
+backend/static/
+backend/weights/

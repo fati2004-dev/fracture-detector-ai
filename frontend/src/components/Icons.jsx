@@ -1,0 +1,20 @@
+const base = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }
+const make = (paths) => (props) => <svg {...base} {...props} aria-hidden="true">{paths}</svg>
+
+export const BoneIcon = make(<path d="M17 10c.7.7 1.7 1 2.6.8a2.5 2.5 0 1 0-2.3-4.1 2.5 2.5 0 1 0-4.1-2.3c-.2.9.1 1.9.8 2.6L7 14c-.7-.7-1.7-1-2.6-.8a2.5 2.5 0 1 0 2.3 4.1 2.5 2.5 0 1 0 4.1 2.3c.2-.9-.1-1.9-.8-2.6z" />)
+export const HomeIcon = make(<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M10 21v-6h4v6" /></>)
+export const ScanIcon = make(<><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></>)
+export const FolderIcon = make(<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />)
+export const InfoIcon = make(<><circle cx="12" cy="12" r="9" /><path d="M12 16v-4M12 8h.01" /></>)
+export const UploadIcon = make(<><path d="M12 16V4M7 9l5-5 5 5" /><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></>)
+export const DownloadIcon = make(<><path d="M12 4v12M7 11l5 5 5-5" /><path d="M4 20h16" /></>)
+export const PrintIcon = make(<><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M6 14h12v7H6z" /></>)
+export const CheckIcon = make(<><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>)
+export const AlertIcon = make(<><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></>)
+export const TrashIcon = make(<><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></>)
+export const UserIcon = make(<><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>)
+export const ShieldIcon = make(<><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></>)
+export const FileIcon = make(<><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M8 13h8M8 17h5" /></>)
+export const SparkIcon = make(<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />)
+export const SearchIcon = make(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>)
+export const ArrowIcon = make(<path d="M5 12h14M13 6l6 6-6 6" />)

@@ -13,6 +13,10 @@ A full-stack web app that detects bone fractures on X-ray images and produces a 
 - **Hugging Face second opinion**: a ViT fracture classifier ([Hemgg/bone-fracture-detection-using-xray](https://huggingface.co/Hemgg/bone-fracture-detection-using-xray)) reads the whole image locally; the report says whether it agrees with the detector
 - **Patient studies page**: search, filter, re-open, download or delete past studies
 
+## Documents (français)
+- [Présentation PowerPoint](docs/Presentation_OsteoScan_AI.pptx)
+- [Rapport de projet](docs/Rapport_OsteoScan_AI.docx)
+
 ## Tech stack
 - React 19 + Vite + React Router (frontend)
 - Flask + OpenCV + ReportLab (backend)
